@@ -30,6 +30,18 @@ public final class CloneService {
     private let cloneWriter: CloneAppWriter
     private let store: CloneStore
     private let fileManager: FileManager
+    private let inheritedSandboxHelperRelativePaths = [
+        "Contents/Frameworks/wxplayer",
+        "Contents/Frameworks/wxutility",
+        "Contents/Frameworks/wxocr",
+        "Contents/Frameworks/crashpad_handler",
+        "Contents/MacOS/WeChatAppEx.app/Contents/Frameworks/WeChatAppEx Framework.framework/Versions/C/Helpers/WeChatAppEx Helper.app",
+        "Contents/MacOS/WeChatAppEx.app/Contents/Frameworks/WeChatAppEx Framework.framework/Versions/C/Helpers/WeChatAppEx Helper (GPU).app",
+        "Contents/MacOS/WeChatAppEx.app/Contents/Frameworks/WeChatAppEx Framework.framework/Versions/C/Helpers/WeChatAppEx Helper (Plugin).app",
+        "Contents/MacOS/WeChatAppEx.app/Contents/Frameworks/WeChatAppEx Framework.framework/Versions/C/Helpers/WeChatAppEx Helper (Renderer).app",
+        "Contents/MacOS/WeChatAppEx.app/Contents/Frameworks/WeChatAppEx Framework.framework/Versions/C/Helpers/WeApp.app",
+        "Contents/MacOS/WeChatAppEx.app"
+    ]
 
     public init(
         configuration: Configuration = .default,
@@ -186,9 +198,11 @@ public final class CloneService {
             .appendingPathComponent("icons", isDirectory: true)
             .appendingPathComponent("\(record.id).icns")
         try createICNS(from: iconURL, at: persistedIconURL)
-        try applyCustomIcon(iconPath: persistedIconURL.path, toCloneAt: URL(fileURLWithPath: record.clonePath, isDirectory: true))
-        try signClone(URL(fileURLWithPath: record.clonePath, isDirectory: true))
-        try verifyClone(URL(fileURLWithPath: record.clonePath, isDirectory: true))
+        let cloneURL = URL(fileURLWithPath: record.clonePath, isDirectory: true)
+        try applyCustomIcon(iconPath: persistedIconURL.path, toCloneAt: cloneURL)
+        try resignInheritedSandboxHelpers(in: cloneURL)
+        try signClone(cloneURL)
+        try verifyClone(cloneURL)
 
         record.customIconPath = persistedIconURL.path
         records[index] = record
@@ -249,6 +263,7 @@ public final class CloneService {
         if let customIconPath, fileManager.fileExists(atPath: customIconPath) {
             try applyCustomIcon(iconPath: customIconPath, toCloneAt: destination)
         }
+        try resignInheritedSandboxHelpers(in: destination)
         try signClone(destination)
         try verifyClone(destination)
     }
@@ -318,6 +333,18 @@ public final class CloneService {
         plist["CFBundleIconFile"] = "MacMultiOpenCloneIcon"
         try PropertyListTools().writeDictionary(plist, to: infoURL)
         try? fileManager.setAttributes([.modificationDate: Date()], ofItemAtPath: cloneURL.path)
+    }
+
+    private func resignInheritedSandboxHelpers(in cloneURL: URL) throws {
+        for relativePath in inheritedSandboxHelperRelativePaths {
+            let helperURL = cloneURL.appendingPathComponent(relativePath)
+            guard fileManager.fileExists(atPath: helperURL.path) else {
+                continue
+            }
+            let arguments = ["--force", "--sign", "-", helperURL.path]
+            let result = try shell.run("/usr/bin/codesign", arguments)
+            try ensureSuccess(result, executable: "/usr/bin/codesign", arguments: arguments)
+        }
     }
 
     private func signClone(_ destination: URL) throws {
