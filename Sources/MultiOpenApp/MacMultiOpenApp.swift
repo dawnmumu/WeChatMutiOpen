@@ -67,6 +67,25 @@ enum AppListItem: Identifiable {
     }
 }
 
+private enum AppTheme {
+    static let listSurface = Color.white
+    static let fieldSurface = Color(red: 0.95, green: 0.96, blue: 0.97)
+    static let selectedRowBackground = Color(red: 0.84, green: 0.12, blue: 0.18)
+    static let primaryRed = Color(red: 0.88, green: 0.14, blue: 0.19)
+    static let selectedRowButtonText = Color(red: 0.86, green: 0.08, blue: 0.14)
+    static let selectedRowButtonBackgroundOpacity = 0.96
+    static let selectedRowButtonPressedBackgroundOpacity = 0.94
+    static let rowPrimaryText = Color(red: 0.09, green: 0.11, blue: 0.14)
+    static let rowSecondaryText = Color(red: 0.32, green: 0.36, blue: 0.43)
+    static let rowMutedText = Color(red: 0.42, green: 0.46, blue: 0.53)
+    static let selectedRowTitleText = Color.white
+    static let selectedRowStatusText = Color.white
+    static let inputText = rowPrimaryText
+    static let inputPlaceholderText = Color(red: 0.38, green: 0.42, blue: 0.50)
+    static let runningText = Color(red: 0.02, green: 0.48, blue: 0.20)
+    static let warningText = Color(red: 0.68, green: 0.34, blue: 0.02)
+}
+
 struct AppGroup: Identifiable {
     let id: String
     let title: String
@@ -400,18 +419,18 @@ struct ContentView: View {
             createPanel
         }
         .frame(minWidth: 600)
-        .background(Color.white)
+        .background(AppTheme.listSurface)
     }
 
     private func groupHeader(_ group: AppGroup) -> some View {
         HStack {
             Text(group.title.uppercased())
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.rowSecondaryText)
                 .tracking(1.2)
             Text("\(group.items.count)")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(AppTheme.rowMutedText)
             Spacer()
             Button {
                 if let source = group.items.compactMap({ item -> SourceApplication? in
@@ -437,12 +456,16 @@ struct ContentView: View {
 
     private var createPanel: some View {
         HStack(spacing: 10) {
-            TextField("新分身名称", text: $model.cloneName)
+            TextField(text: $model.cloneName, prompt: Text("新分身名称").foregroundColor(AppTheme.inputPlaceholderText)) {
+                Text("新分身名称")
+            }
                 .textFieldStyle(.plain)
+                .foregroundColor(AppTheme.inputText)
                 .padding(.horizontal, 12)
                 .frame(height: 34)
-                .background(Color.black.opacity(0.045))
+                .background(AppTheme.fieldSurface)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .accessibilityLabel("新分身名称")
 
             Button {
                 model.createClone()
@@ -453,7 +476,7 @@ struct ContentView: View {
             .disabled(model.sources.isEmpty || model.isBusy)
         }
         .padding(14)
-        .background(Color.white)
+        .background(AppTheme.listSurface)
     }
 
     private var infoPane: some View {
@@ -522,7 +545,7 @@ struct AppRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title)
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(isSelected ? .white : .primary)
+                    .foregroundStyle(isSelected ? AppTheme.selectedRowTitleText : AppTheme.rowPrimaryText)
                 Text(statusText)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(statusColor)
@@ -555,7 +578,7 @@ struct AppRow: View {
         }
         .padding(.horizontal, 20)
         .frame(height: 64)
-        .background(isSelected ? Color(red: 0.89, green: 0.18, blue: 0.23) : Color.white)
+        .background(isSelected ? AppTheme.selectedRowBackground : AppTheme.listSurface)
         .contentShape(Rectangle())
         .onTapGesture {
             select()
@@ -585,13 +608,16 @@ struct AppRow: View {
     }
 
     private var statusColor: Color {
+        if isSelected {
+            return AppTheme.selectedRowStatusText
+        }
         if isRunning {
-            return isSelected ? Color.white.opacity(0.85) : Color.green
+            return AppTheme.runningText
         }
         if needsUpdate {
-            return isSelected ? Color.white.opacity(0.85) : Color.orange
+            return AppTheme.warningText
         }
-        return isSelected ? Color.white.opacity(0.65) : Color.secondary
+        return AppTheme.rowSecondaryText
     }
 }
 
@@ -652,7 +678,7 @@ struct PrimaryRedButtonStyle: ButtonStyle {
             .foregroundStyle(.white)
             .padding(.horizontal, 14)
             .frame(height: 34)
-            .background(Color(red: 0.88, green: 0.14, blue: 0.19).opacity(configuration.isPressed ? 0.75 : 1))
+            .background(AppTheme.primaryRed.opacity(configuration.isPressed ? 0.75 : 1))
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }
@@ -661,10 +687,10 @@ struct SelectedRowButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 13, weight: .bold))
-            .foregroundStyle(Color(red: 0.86, green: 0.08, blue: 0.14))
+            .foregroundStyle(AppTheme.selectedRowButtonText)
             .padding(.horizontal, 14)
             .frame(height: 30)
-            .background(Color.white.opacity(configuration.isPressed ? 0.8 : 0.96))
+            .background(Color.white.opacity(configuration.isPressed ? AppTheme.selectedRowButtonPressedBackgroundOpacity : AppTheme.selectedRowButtonBackgroundOpacity))
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }
