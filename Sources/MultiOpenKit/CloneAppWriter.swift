@@ -34,5 +34,25 @@ public struct CloneAppWriter {
         }
 
         try plistTools.writeDictionary(plist, to: infoURL)
+        try writeLocalizedBundleNames(plan: plan, destination: destination)
+        try? fileManager.setAttributes([.modificationDate: Date()], ofItemAtPath: destination.path)
+    }
+
+    private func writeLocalizedBundleNames(plan: ClonePlan, destination: URL) throws {
+        let resourcesURL = destination.appendingPathComponent("Contents/Resources", isDirectory: true)
+        guard let enumerator = fileManager.enumerator(
+            at: resourcesURL,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return
+        }
+
+        for case let stringsURL as URL in enumerator where stringsURL.lastPathComponent == "InfoPlist.strings" {
+            var strings = try plistTools.readDictionary(from: stringsURL)
+            strings["CFBundleName"] = plan.displayName
+            strings["CFBundleDisplayName"] = plan.displayName
+            try plistTools.writeDictionary(strings, to: stringsURL)
+        }
     }
 }

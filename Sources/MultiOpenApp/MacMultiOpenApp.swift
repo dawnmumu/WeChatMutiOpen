@@ -217,6 +217,14 @@ final class MultiOpenViewModel: ObservableObject {
 
     func repairSelectedClone() {
         guard let clone = selectedClone else { return }
+        repairClone(clone)
+    }
+
+    func repairClone(_ clone: CloneRecord) {
+        if service.isRunning(clone) {
+            message = "请先退出 \(clone.displayName)，再修复分身。"
+            return
+        }
         runBusy("正在修复...") {
             let record = try self.service.repairClone(idOrName: clone.id)
             self.load(autoUpdate: false)
@@ -227,6 +235,10 @@ final class MultiOpenViewModel: ObservableObject {
 
     func updateSelectedClone() {
         guard let clone = selectedClone else { return }
+        updateClone(clone)
+    }
+
+    func updateClone(_ clone: CloneRecord) {
         if service.isRunning(clone) {
             message = "请先退出 \(clone.displayName)，再更新分身。"
             return
@@ -241,6 +253,10 @@ final class MultiOpenViewModel: ObservableObject {
 
     func chooseIconForSelectedClone() {
         guard let clone = selectedClone else { return }
+        chooseIcon(for: clone)
+    }
+
+    func chooseIcon(for clone: CloneRecord) {
         let panel = NSOpenPanel()
         panel.title = "选择分身图标"
         panel.canChooseFiles = true
@@ -264,6 +280,10 @@ final class MultiOpenViewModel: ObservableObject {
 
     func deleteSelectedClone() {
         guard let clone = selectedClone else { return }
+        deleteClone(clone)
+    }
+
+    func deleteClone(_ clone: CloneRecord) {
         runBusy("正在删除...") {
             try self.service.deleteClone(idOrName: clone.id)
             self.load(autoUpdate: false)
@@ -398,18 +418,7 @@ struct ContentView: View {
                     ForEach(model.groups) { group in
                         groupHeader(group)
                         ForEach(group.items) { item in
-                            AppRow(
-                                item: item,
-                                isSelected: model.selectedItemID == item.id,
-                                isRunning: model.isRunning(item),
-                                needsUpdate: model.needsUpdate(item),
-                                isBusy: model.isBusy,
-                                launch: { model.launch(item) },
-                                update: { model.updateSelectedClone() },
-                                changeIcon: { model.chooseIconForSelectedClone() },
-                                delete: { model.deleteSelectedClone() },
-                                select: { model.selectedItemID = item.id }
-                            )
+                            appRow(item)
                         }
                     }
                 }
@@ -420,6 +429,40 @@ struct ContentView: View {
         }
         .frame(minWidth: 600)
         .background(AppTheme.listSurface)
+    }
+
+    @ViewBuilder
+    private func appRow(_ item: AppListItem) -> some View {
+        switch item {
+        case .source:
+            AppRow(
+                item: item,
+                isSelected: model.selectedItemID == item.id,
+                isRunning: model.isRunning(item),
+                needsUpdate: model.needsUpdate(item),
+                isBusy: model.isBusy,
+                launch: { model.launch(item) },
+                update: {},
+                repair: {},
+                changeIcon: {},
+                delete: {},
+                select: { model.selectedItemID = item.id }
+            )
+        case .clone(let clone):
+            AppRow(
+                item: item,
+                isSelected: model.selectedItemID == item.id,
+                isRunning: model.isRunning(item),
+                needsUpdate: model.needsUpdate(item),
+                isBusy: model.isBusy,
+                launch: { model.launch(item) },
+                update: { model.updateClone(clone) },
+                repair: { model.repairClone(clone) },
+                changeIcon: { model.chooseIcon(for: clone) },
+                delete: { model.deleteClone(clone) },
+                select: { model.selectedItemID = item.id }
+            )
+        }
     }
 
     private func groupHeader(_ group: AppGroup) -> some View {
@@ -497,8 +540,9 @@ struct ContentView: View {
 
             Text("左侧第一项是系统默认安装的微信，选中后点击启动。")
             Text("输入名称并点击新建分身，会生成一个独立微信。")
-            Text("选中分身后可启动、更新、修改图标或删除。")
+            Text("选中分身后可启动、修复、更新、修改图标或删除。")
             Text("开启自动更新后，源微信版本变化时会自动更新未运行的分身。")
+            Text("如果已有分身无法播放视频或程序坞名称不正确，请先退出该分身，再点击修复。")
             Text("如果分身正在运行，请退出后点击更新按钮手动更新。")
             Text("删除分身不会影响系统微信。")
             Text("分身目录位于 ~/Applications/MacMultiOpen。")
@@ -535,6 +579,7 @@ struct AppRow: View {
     let isBusy: Bool
     let launch: () -> Void
     let update: () -> Void
+    let repair: () -> Void
     let changeIcon: () -> Void
     let delete: () -> Void
     let select: () -> Void
@@ -568,6 +613,14 @@ struct AppRow: View {
                     .buttonStyle(SelectedIconButtonStyle(isHighlighted: needsUpdate))
                     .help(needsUpdate ? "更新分身到当前微信版本" : "手动更新分身")
                     .disabled(isBusy)
+                    Button(action: repair) {
+                        Image(systemName: "wrench.and.screwdriver")
+                    }
+                    .buttonStyle(SelectedIconButtonStyle())
+                    .help("修复分身名称和签名")
+                    .accessibilityLabel("修复分身")
+                    .accessibilityHint("刷新分身名称并重新签名")
+                    .disabled(isBusy)
                     Button(action: delete) {
                         Image(systemName: "trash")
                     }
@@ -592,6 +645,7 @@ struct AppRow: View {
             if item.canDelete {
                 Button("修改图标", action: changeIcon)
                 Button(needsUpdate ? "更新分身" : "手动更新分身", action: update)
+                Button("修复分身", action: repair)
                 Button("删除", role: .destructive, action: delete)
             }
         }
